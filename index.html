@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="光嶼提醒" />
+  <title>光嶼提醒 · Reminders</title>
+  <style>
+    :root {
+      --bg1: #f7f4ef;
+      --bg2: #ede7dd;
+      --card: rgba(255, 255, 255, 0.88);
+      --card-solid: #ffffff;
+      --text: #2c2623;
+      --muted: #8a7f78;
+      --accent: #d97757;
+      --accent-soft: rgba(217, 119, 87, 0.14);
+      --border: rgba(44, 38, 35, 0.08);
+      --shadow: 0 12px 30px rgba(87, 67, 52, 0.08);
+      --high: #e11d48;
+      --med: #d97706;
+      --low: #059669;
+    }
+
+    [data-theme="dark"] {
+      --bg1: #0f1115;
+      --bg2: #171a21;
+      --card: rgba(30, 34, 43, 0.86);
+      --card-solid: #1e222b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f08a6c;
+      --accent-soft: rgba(240, 138, 108, 0.18);
+      --border: rgba(255, 255, 255, 0.08);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="sage"] {
+      --bg1: #eef2ee;
+      --bg2: #dde5dd;
+      --card: rgba(255, 255, 255, 0.84);
+      --card-solid: #fcfdfb;
+      --text: #223026;
+      --muted: #687c6e;
+      --accent: #4d7c5b;
+      --accent-soft: rgba(77, 124, 91, 0.15);
+      --border: rgba(34, 48, 38, 0.08);
+      --shadow: 0 12px 30px rgba(34, 48, 38, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang TC", "Noto Sans TC", sans-serif;
+      background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+      color: var(--text);
+      overflow: hidden;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    .app {
+      height: 100%; max-width: 480px; margin: 0 auto;
+      display: flex; flex-direction: column; position: relative;
+      padding: env(safe-area-inset-top, 14px) 18px env(safe-area-inset-bottom, 18px);
+    }
+
+    header {
+      padding: 12px 2px 10px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+    }
+    .title-wrap h1 {
+      margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.4px;
+    }
+    .date-sub {
+      font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 500;
+    }
+    .theme-dots {
+      display: flex; gap: 8px; padding-bottom: 4px;
+    }
+    .t-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--card-solid);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+      cursor: pointer;
+    }
+
+    /* Progress Summary Card */
+    .summary-card {
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sum-left { display: flex; flex-direction: column; gap: 4px; }
+    .sum-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .sum-count { font-size: 22px; font-weight: 800; }
+    .sum-count span { color: var(--accent); }
+    .ring-wrap {
+      width: 52px; height: 52px; position: relative;
+      display: grid; place-items: center;
+    }
+    .ring-wrap svg { width: 52px; height: 52px; transform: rotate(-90deg); }
+    .ring-text {
+      position: absolute; font-size: 11px; font-weight: 700; color: var(--text);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 12px;
+    }
+    .tab {
+      flex: 1; padding: 8px 10px; border-radius: 14px;
+      border: 1px solid transparent;
+      background: rgba(128,128,128,0.08);
+      color: var(--muted); font-size: 13px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .tab.active {
+      background: var(--card-solid); color: var(--text);
+      border-color: var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+
+    /* List */
+    .list {
+      flex: 1; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+      padding-bottom: 84px;
+      scrollbar-width: none;
+    }
+    .list::-webkit-scrollbar { display: none; }
+
+    .item {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 13px 14px;
+      display: flex; align-items: flex-start; gap: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+      transition: transform 0.18s ease, opacity 0.2s ease;
+    }
+    .item.done { opacity: 0.56; }
+    .item.done .item-title { text-decoration: line-through; }
+
+    .check {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 2px solid var(--muted);
+      background: transparent;
+      display: grid; place-items: center;
+      flex-shrink: 0; margin-top: 1px;
+      cursor: pointer; color: #fff; font-size: 13px; font-weight: 800;
+      transition: all 0.2s;
+    }
+    .check.checked {
+      background: var(--accent); border-color: var(--accent);
+    }
+    .check[data-p="high"] { border-color: var(--high); }
+    .check[data-p="med"] { border-color: var(--med); }
+    .check[data-p="low"] { border-color: var(--low); }
+
+    .item-body { flex: 1; min-width: 0; }
+    .item-title {
+      font-size: 15px; font-weight: 700; line-height: 1.4;
+      word-break: break-word;
+    }
+    .item-meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      margin-top: 6px;
+    }
+    .badge {
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+    }
+    .badge.tag {
+      background: rgba(128,128,128,0.12); color: var(--muted);
+    }
+    .badge.overdue {
+      background: rgba(225, 29, 72, 0.14); color: var(--high);
+    }
+
+    .del-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 16px; padding: 2px 4px; cursor: pointer; opacity: 0.6;
+    }
+
+    .empty {
+      text-align: center; color: var(--muted);
+      padding: 46px 20px; font-size: 14px; line-height: 1.7;
+    }
+    .empty-ico { font-size: 38px; margin-bottom: 8px; }
+
+    /* FAB */
+    .fab {
+      position: fixed; right: max(20px, calc(50% - 220px));
+      bottom: calc(env(safe-area-inset-bottom, 16px) + 18px);
+      width: 58px; height: 58px; border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), #e89973);
+      color: #fff; font-size: 28px; font-weight: 400;
+      box-shadow: 0 10px 26px rgba(217, 119, 87, 0.42);
+      cursor: pointer; display: grid; place-items: center;
+      transition: transform 0.15s;
+      z-index: 20;
+    }
+    .fab:active { transform: scale(0.92); }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(5px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 480px;
+      background: var(--card-solid);
+      border-top-left-radius: 26px; border-top-right-radius: 26px;
+      padding: 20px 20px calc(env(safe-area-inset-bottom, 16px) + 18px);
+      box-shadow: 0 -10px 40px rgba(0,0,0,0.2);
+    }
+    .sheet h3 { margin: 0 0 14px; font-size: 17px; }
+    .sheet input, .sheet select {
+      width: 100%; padding: 11px 13px; border-radius: 13px;
+      border: 1px solid var(--border);
+      background: rgba(128,128,128,0.08);
+      color: var(--text); font-size: 14px; font-family: inherit;
+      margin-bottom: 10px;
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .p-row {
+      display: flex; gap: 8px; margin-bottom: 14px;
+    }
+    .p-chip {
+      flex: 1; padding: 8px; border-radius: 12px;
+      border: 1px solid var(--border);
+      background: transparent; color: var(--muted);
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .p-chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .sheet-actions { display: flex; gap: 10px; margin-top: 6px; }
+    .btn {
+      flex: 1; padding: 13px; border-radius: 15px; border: none;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-cancel { background: rgba(128,128,128,0.12); color: var(--muted); }
+    .btn-save { background: var(--accent); color: #fff; }
+
+    /* Toast Reminder Alert */
+    .toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-120px);
+      width: calc(100% - 32px); max-width: 440px;
+      background: var(--card-solid); border: 1.5px solid var(--accent);
+      border-radius: 18px; padding: 14px 16px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.22);
+      z-index: 90; transition: transform 0.35s cubic-bezier(.22,1,.36,1);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast-title { font-size: 14px; font-weight: 700; }
+    .toast-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .toast button {
+      background: var(--accent); color: #fff; border: none;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      cursor: pointer; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="toast" id="toast">
+    <div>
+      <div class="toast-title" id="toastTitle">提醒時間到</div>
+      <div class="toast-sub" id="toastSub"></div>
+    </div>
+    <button id="toastClose">知道了</button>
+  </div>
+
+  <div class="app">
+    <header>
+      <div class="title-wrap">
+        <h1>光嶼提醒</h1>
+        <div class="date-sub" id="dateSub"></div>
+      </div>
+      <div class="theme-dots">
+        <div class="t-dot" style="background:#f7f4ef" data-t="light" title="晨霧白"></div>
+        <div class="t-dot" style="background:#1e222b" data-t="dark" title="深夜墨"></div>
+        <div class="t-dot" style="background:#4d7c5b" data-t="sage" title="鼠尾草綠"></div>
+      </div>
+    </header>
+
+    <div class="summary-card">
+      <div class="sum-left">
+        <div class="sum-label">今日待辦進度</div>
+        <div class="sum-count"><span id="doneNum">0</span> / <span id="totalNum" style="color:var(--text);">0</span> 件完成</div>
+      </div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 36 36">
+          <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                fill="none" stroke="rgba(128,128,128,0.18)" stroke-width="3.2" />
+          <path id="ringProg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                fill="none" stroke="var(--accent)" stroke-width="3.2" stroke-linecap="round"
+                stroke-dasharray="0, 100" />
+        </svg>
+        <div class="ring-text" id="ringText">0%</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="today">今天</button>
+      <button class="tab" data-tab="pending">全部待辦</button>
+      <button class="tab" data-tab="done">已完成</button>
+    </div>
+
+    <div class="list" id="listEl"></div>
+  </div>
+
+  <button class="fab" id="fabBtn" title="新增提醒">＋</button>
+
+  <div class="modal-bg" id="addModal">
+    <div class="sheet">
+      <h3>新增提醒</h3>
+      <input type="text" id="rTitle" placeholder="想提醒自己做什麼？" />
+      <div class="row2">
+        <input type="date" id="rDate" />
+        <input type="time" id="rTime" />
+      </div>
+      <select id="rTag">
+        <option value="生活">🏡 生活</option>
+        <option value="工作">💼 工作</option>
+        <option value="旅行">✈️ 旅行</option>
+        <option value="健康">🌿 健康</option>
+        <option value="靈感">✨ 靈感</option>
+      </select>
+      <div class="p-row">
+        <button class="p-chip active" data-p="low">一般</button>
+        <button class="p-chip" data-p="med">重要</button>
+        <button class="p-chip" data-p="high">緊急</button>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-cancel" id="cancelBtn">取消</button>
+        <button class="btn btn-save" id="saveBtn">加入提醒</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "glow_reminders_v1";
+    const THEME_KEY = "glow_reminders_theme";
+
+    let items = JSON.parse(localStorage.getItem(KEY) || "[]");
+    let activeTab = "today";
+    let selPriority = "low";
+
+    const listEl = document.getElementById("listEl");
+    const addModal = document.getElementById("addModal");
+    const toast = document.getElementById("toast");
+
+    function todayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    }
+
+    function updateHeaderDate() {
+      const d = new Date();
+      const days = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
+      document.getElementById("dateSub").textContent = `${d.getMonth()+1} 月 ${d.getDate()} 日 · ${days[d.getDay()]}`;
+    }
+    updateHeaderDate();
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    }
+
+    function render() {
+      const t = todayStr();
+      const todayAll = items.filter(i => i.date === t);
+      const todayDone = todayAll.filter(i => i.done).length;
+      const pct = todayAll.length ? Math.round((todayDone / todayAll.length) * 100) : 0;
+
+      document.getElementById("doneNum").textContent = todayDone;
+      document.getElementById("totalNum").textContent = todayAll.length;
+      document.getElementById("ringProg").setAttribute("stroke-dasharray", `${pct}, 100`);
+      document.getElementById("ringText").textContent = `${pct}%`;
+
+      let filtered = [];
+      if (activeTab === "today") filtered = items.filter(i => !i.done && (!i.date || i.date === t));
+      else if (activeTab === "pending") filtered = items.filter(i => !i.done);
+      else filtered = items.filter(i => i.done);
+
+      filtered.sort((a, b) => {
+        const dtA = `${a.date || "9999-99-99"} ${a.time || "23:59"}`;
+        const dtB = `${b.date || "9999-99-99"} ${b.time || "23:59"}`;
+        return dtA.localeCompare(dtB);
+      });
+
+      if (!filtered.length) {
+        const msg = activeTab === "done"
+          ? `<div class="empty-ico">🌿</div>還沒有已完成的項目<br/>慢慢來就好。`
+          : `<div class="empty-ico">☁️</div>目前沒有待辦事項<br/>點右下角「＋」新增一個提醒吧。`;
+        listEl.innerHTML = `<div class="empty">${msg}</div>`;
+        return;
+      }
+
+      const now = new Date();
+      listEl.innerHTML = "";
+      filtered.forEach(item => {
+        let isOverdue = false;
+        if (!item.done && item.date) {
+          const checkTime = new Date(`${item.date}T${item.time || "23:59"}:00`);
+          if (checkTime < now) isOverdue = true;
+        }
+
+        const el = document.createElement("div");
+        el.className = "item" + (item.done ? " done" : "");
+        el.innerHTML = `
+          <div class="check ${item.done ? "checked" : ""}" data-p="${item.priority || "low"}">${item.done ? "✓" : ""}</div>
+          <div class="item-body">
+            <div class="item-title">${item.title}</div>
+            <div class="item-meta">
+              ${item.date ? `<span class="badge ${isOverdue ? "overdue" : ""}">${item.date === t ? "今天" : item.date} ${item.time || ""}</span>` : ""}
+              <span class="badge tag">${item.tag || "生活"}</span>
+            </div>
+          </div>
+          <button class="del-btn" title="刪除">✕</button>
+        `;
+
+        el.querySelector(".check").onclick = () => {
+          item.done = !item.done;
+          save();
+          render();
+        };
+        el.querySelector(".del-btn").onclick = () => {
+          items = items.filter(x => x.id !== item.id);
+          save();
+          render();
+        };
+        listEl.appendChild(el);
+      });
+    }
+
+    // Theme switch
+    document.querySelectorAll(".t-dot").forEach(dot => {
+      dot.onclick = () => {
+        const th = dot.dataset.t;
+        document.body.setAttribute("data-theme", th);
+        localStorage.setItem(THEME_KEY, th);
+      };
+    });
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme) document.body.setAttribute("data-theme", savedTheme);
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTab = btn.dataset.tab;
+        render();
+      };
+    });
+
+    // Priority
+    document.querySelectorAll(".p-chip").forEach(c => {
+      c.onclick = () => {
+        document.querySelectorAll(".p-chip").forEach(x => x.classList.remove("active"));
+        c.classList.add("active");
+        selPriority = c.dataset.p;
+      };
+    });
+
+    // Add Sheet
+    document.getElementById("fabBtn").onclick = () => {
+      document.getElementById("rTitle").value = "";
+      document.getElementById("rDate").value = todayStr();
+      document.getElementById("rTime").value = "";
+      addModal.classList.add("open");
+      setTimeout(() => document.getElementById("rTitle").focus(), 120);
+    };
+    document.getElementById("cancelBtn").onclick = () => addModal.classList.remove("open");
+    document.getElementById("saveBtn").onclick = () => {
+      const title = document.getElementById("rTitle").value.trim();
+      if (!title) return;
+      items.push({
+        id: "r_" + Date.now(),
+        title,
+        date: document.getElementById("rDate").value,
+        time: document.getElementById("rTime").value,
+        tag: document.getElementById("rTag").value,
+        priority: selPriority,
+        done: false,
+        notified: false
+      });
+      save();
+      addModal.classList.remove("open");
+      render();
+    };
+
+    // In-app gentle chime + toast
+    function playChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (e) {}
+    }
+
+    document.getElementById("toastClose").onclick = () => toast.classList.remove("show");
+
+    setInterval(() => {
+      const now = new Date();
+      const curDate = todayStr();
+      const curTime = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+      items.forEach(item => {
+        if (!item.done && !item.notified && item.date === curDate && item.time === curTime) {
+          item.notified = true;
+          save();
+          document.getElementById("toastTitle").textContent = `提醒：${item.title}`;
+          document.getElementById("toastSub").textContent = `${item.tag} · ${item.time}`;
+          toast.classList.add("show");
+          playChime();
+          render();
+        }
+      });
+    }, 10000);
+
+    render();
+  </script>
+</body>
+</html>
